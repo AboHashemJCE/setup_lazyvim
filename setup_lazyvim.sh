@@ -374,6 +374,94 @@ EOF
 
 log "Custom plugin configs written."
 
+# ── 6. blink.cmp — autocomplete tuned for C/C++ + LSP ───────────────────────
+cat >"$PLUGINS_DIR/autocomplete.lua" <<'EOF'
+-- blink.cmp: LazyVim's built-in completion engine, tuned for C/C++ work
+-- Docs: https://cmp.saghen.dev
+return {
+  {
+    "saghen/blink.cmp",
+    opts = {
+      -- Completion triggering behaviour
+      completion = {
+        trigger = {
+          -- Show completions after typing any letter, dot, or '->'
+          show_on_insert_on_trigger_character = true,
+        },
+        -- Accept with <Tab>, cycle with <Tab>/<S-Tab>
+        accept = { auto_brackets = { enabled = true } },
+        -- Show a nice ghost-text preview of the first item
+        ghost_text = { enabled = true },
+        menu = {
+          -- Show a max of 12 items (enough without crowding the screen)
+          max_height = 12,
+          -- Show kind icons (function, variable, class, etc.)
+          draw = {
+            columns = {
+              { "label",     "label_description", gap = 1 },
+              { "kind_icon", "kind",               gap = 1 },
+            },
+          },
+        },
+        -- Auto-show docs for the selected item
+        documentation = {
+          auto_show = true,
+          auto_show_delay_ms = 200,
+        },
+      },
+
+      -- Source priority: LSP first, then snippets, path, buffer
+      sources = {
+        default = { "lsp", "snippets", "path", "buffer" },
+        providers = {
+          lsp = {
+            -- Score boost so LSP results always beat buffer words
+            score_offset = 10,
+            -- Don't show plain text completions from LSP (too noisy)
+            fallbacks = { "buffer" },
+          },
+          buffer = {
+            -- Only search in visible buffers to stay fast
+            opts = { get_bufnrs = function()
+              return vim.tbl_filter(function(b)
+                return vim.bo[b].buftype == ""
+              end, vim.api.nvim_list_bufs())
+            end },
+          },
+        },
+      },
+
+      -- Key mappings
+      keymap = {
+        preset = "default",       -- <C-space> triggers, <CR> confirms
+        ["<Tab>"]   = { "select_next", "snippet_forward", "fallback" },
+        ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
+        ["<CR>"]    = { "accept", "fallback" },
+        ["<C-e>"]   = { "cancel" },
+        ["<C-d>"]   = { "scroll_documentation_down", "fallback" },
+        ["<C-u>"]   = { "scroll_documentation_up",   "fallback" },
+      },
+
+      -- Show a small icon for each completion kind
+      appearance = {
+        use_nvim_cmp_as_default = false,
+        nerd_font_variant = "mono",
+      },
+    },
+  },
+}
+EOF
+
+# ── Fix provider warnings: install neovim npm and pip packages ───────────────
+info "Installing 'neovim' npm package (fixes Node provider warning)…"
+npm install -g neovim 2>/dev/null || sudo npm install -g neovim 2>/dev/null ||
+    warn "Could not install neovim npm package — run 'npm install -g neovim' manually."
+
+info "Installing 'pynvim' pip package (fixes Python provider warning)…"
+pip3 install --user --break-system-packages pynvim 2>/dev/null ||
+    pip3 install --user pynvim 2>/dev/null ||
+    warn "Could not install pynvim — run 'pip3 install --user pynvim' manually."
+
 # ── Write a .clang-format to home dir (project default) ──────────────────────
 cat >"$HOME/.clang-format" <<'EOF'
 BasedOnStyle: LLVM
@@ -401,8 +489,13 @@ echo -e "  3. Inside nvim, run ${BOLD}:MasonInstall clangd clang-format${RESET} 
 echo -e "  4. ${BOLD}:LazyHealth${RESET} to verify everything is green."
 echo ""
 echo -e "  ${BOLD}Key bindings reminder:${RESET}"
-echo -e "  ${CYAN}<Space>e${RESET}  — file explorer        ${CYAN}<Space>ff${RESET} — find file"
-echo -e "  ${CYAN}<Space>gg${RESET} — lazygit              ${CYAN}<Space>ca${RESET} — code action"
-echo -e "  ${CYAN}gd${RESET}        — go to definition     ${CYAN}K${RESET}         — hover docs"
-echo -e "  ${CYAN}<Space>cf${RESET} — format file          ${CYAN}]d${RESET}        — next diagnostic"
+echo -e "  ${CYAN}<Space>e${RESET}   — file explorer        ${CYAN}<Space>ff${RESET} — find file"
+echo -e "  ${CYAN}<Space>gg${RESET}  — lazygit              ${CYAN}<Space>ca${RESET} — code action"
+echo -e "  ${CYAN}gd${RESET}         — go to definition     ${CYAN}K${RESET}         — hover docs"
+echo -e "  ${CYAN}<Space>cf${RESET}  — format file          ${CYAN}]d${RESET}        — next diagnostic"
+echo ""
+echo -e "  ${BOLD}Autocomplete (blink.cmp):${RESET}"
+echo -e "  ${CYAN}<Tab>/<S-Tab>${RESET} — cycle completions     ${CYAN}<CR>${RESET}      — confirm"
+echo -e "  ${CYAN}<C-Space>${RESET}    — trigger manually      ${CYAN}<C-e>${RESET}      — dismiss"
+echo -e "  ${CYAN}<C-d>/<C-u>${RESET}  — scroll docs popup"
 echo ""
